@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Header } from './components/Header';
 import { CircuitMap } from './components/CircuitMap';
 import { Leaderboard } from './components/Leaderboard';
@@ -50,8 +50,15 @@ function CursorGlow({ color }: { color: string }) {
       aria-hidden
       className="pointer-events-none fixed left-0 top-0 z-[4] h-[380px] w-[380px] rounded-full mix-blend-screen"
       style={{
-        // reduced: 73→40 opacity, 2e→16, 68%→62% spread
-        background: `radial-gradient(circle, ${color}40 0%, ${color}16 32%, transparent 62%)`,
+        // Solid team colour revealed through an alpha mask — identical
+        // falloff to the previous radial gradient, but background-color
+        // interpolates, so livery changes fade smoothly (gradients can't)
+        backgroundColor: color,
+        WebkitMaskImage:
+          'radial-gradient(circle, rgba(0,0,0,0.25) 0%, rgba(0,0,0,0.086) 32%, transparent 62%)',
+        maskImage:
+          'radial-gradient(circle, rgba(0,0,0,0.25) 0%, rgba(0,0,0,0.086) 32%, transparent 62%)',
+        transition: 'background-color 700ms ease',
         willChange: 'transform',
         opacity: 0.75,
       }}
@@ -69,6 +76,9 @@ export const App: React.FC = () => {
   const [trajectory, setTrajectory] = useState<DriverTrajectory | null>(null);
   const [fastestLaps, setFastestLaps] = useState<Map<number, number>>(new Map());
   const [activeTab, setActiveTab] = useState<string>('qualifying');
+  // Team colour of the driver currently picked in the Predictions tab —
+  // the ambient livery follows it while that tab is open
+  const [predictionLiveryColor, setPredictionLiveryColor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showShutdownModal, setShowShutdownModal] = useState<boolean>(false);
   const [isShutDown, setIsShutDown] = useState<boolean>(false);
@@ -196,7 +206,16 @@ export const App: React.FC = () => {
     loadDriverTelemetry();
   }, [selectedSession, selectedDriver]);
 
-  const activeLiveryColor = selectedDriver?.team_colour || '#E10600';
+  const activeLiveryColor =
+    (activeTab === 'predictions' ? predictionLiveryColor : null) ||
+    selectedDriver?.team_colour ||
+    '#E10600';
+
+  // Stable callback so the memoised PredictionsPanel never re-renders
+  // just because the App shell re-rendered
+  const handlePredictionColorChange = useCallback((color: string) => {
+    setPredictionLiveryColor(color || null);
+  }, []);
 
   const handleConfirmShutdown = async () => {
     setShowShutdownModal(false);
@@ -295,7 +314,7 @@ export const App: React.FC = () => {
       {/* Main Viewport: tab-switched between Qualifying Analysis & Predictions */}
       <main className="flex-1 flex flex-col p-4 md:p-6 overflow-hidden gap-4">
         {activeTab === 'predictions' ? (
-          <PredictionsPanel />
+          <PredictionsPanel onActiveColorChange={handlePredictionColorChange} />
         ) : (
         <>
         {/* Quick Metrics Ribbon */}

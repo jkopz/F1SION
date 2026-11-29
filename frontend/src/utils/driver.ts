@@ -113,6 +113,15 @@ const LOCAL_DRIVER_IMAGES: Record<string, string> = {
 const LOCAL_IMAGE_BASE = '/drivers/';
 
 /**
+ * Fallback for drivers OpenF1 has no headshot_url for at all (e.g. rookies —
+ * Rafael Camara's driver record carries `headshot_url: null`). Keyed by the
+ * permanent racing number so the locally bundled image is still found.
+ */
+const LOCAL_DRIVER_IMAGES_BY_NUMBER: Record<number, string> = {
+  51: 'camara',
+};
+
+/**
  * Tries to resolve a locally bundled headshot from an F1 CDN URL.
  * OpenF1 URLs embed the full name, e.g.:
  *   .../drivers/2025/MAXVER01_Max_Verstappen/maxver01.png.transform/1col/image.png
@@ -140,8 +149,18 @@ function resolveLocalDriverImage(url: string): string | undefined {
  *
  * Also provides fallback headshots for known drivers and a generic image.
  */
-export function cleanHeadshotUrl(url?: string | null): string | undefined {
-  if (!url) return undefined;
+export function cleanHeadshotUrl(
+  url?: string | null,
+  driverNumber?: number,
+): string | undefined {
+  // No URL at all? Try the locally bundled image via the racing number
+  // before giving up (rookies like Camara ship with headshot_url: null).
+  if (!url) {
+    const byNumber = driverNumber !== undefined
+      ? LOCAL_DRIVER_IMAGES_BY_NUMBER[driverNumber]
+      : undefined;
+    return byNumber ? `${LOCAL_IMAGE_BASE}${byNumber}.png` : undefined;
+  }
 
   // Locally bundled headshots first — they cover the full current lineup
   // and override stale/missing CDN images.

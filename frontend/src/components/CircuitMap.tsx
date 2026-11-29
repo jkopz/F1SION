@@ -933,9 +933,9 @@ export const CircuitMap: React.FC<CircuitMapProps> = ({
                   boxShadow: `0 0 0 1px ${driverColor}50`,
                 }}
               >
-                {cleanHeadshotUrl(selectedDriver?.headshot_url) ? (
+                {cleanHeadshotUrl(selectedDriver?.headshot_url, selectedDriver?.driver_number) ? (
                   <img
-                    src={cleanHeadshotUrl(selectedDriver?.headshot_url)}
+                    src={cleanHeadshotUrl(selectedDriver?.headshot_url, selectedDriver?.driver_number)}
                     alt={selectedDriver?.broadcast_name}
                     className="h-full w-full object-cover object-top scale-[1.3] origin-top"
                     onError={(e) => {

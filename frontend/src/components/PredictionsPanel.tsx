@@ -296,7 +296,7 @@ function DriverAvatar({
   driver: DriverPrediction;
   size?: 'sm' | 'md' | 'lg';
 }) {
-  const headshotUrl = cleanHeadshotUrl(driver.headshot_url);
+  const headshotUrl = cleanHeadshotUrl(driver.headshot_url, driver.driver_number);
   const dims = size === 'lg' ? 'h-14 w-14' : size === 'md' ? 'h-10 w-10' : 'h-8 w-8';
   return (
     <div
@@ -362,9 +362,9 @@ const PodiumStep: React.FC<{
           className={`relative shrink-0 overflow-hidden rounded-xl border border-white/[0.14] ${photoWrap}`}
           style={{ boxShadow: `0 0 0 1px ${color}40, 0 4px 14px rgba(0,0,0,0.45)` }}
         >
-          {cleanHeadshotUrl(driver.headshot_url) ? (
+          {cleanHeadshotUrl(driver.headshot_url, driver.driver_number) ? (
             <img
-              src={cleanHeadshotUrl(driver.headshot_url)}
+              src={cleanHeadshotUrl(driver.headshot_url, driver.driver_number)}
               alt={driver.name_acronym}
               className="absolute inset-0 h-full w-full object-cover object-top bg-black/30 scale-[1.3] origin-top"
               onError={(e) => {
@@ -372,7 +372,7 @@ const PodiumStep: React.FC<{
               }}
             />
           ) : null}
-          {!cleanHeadshotUrl(driver.headshot_url) && (
+          {!cleanHeadshotUrl(driver.headshot_url, driver.driver_number) && (
             <div className="absolute inset-0 flex items-center justify-center text-lg font-bold text-white/90">
               {driver.name_acronym}
             </div>
@@ -722,8 +722,17 @@ const PredictedRow: React.FC<{
 /* Panel: context ribbon, podium, detail, predicted grid               */
 /* ------------------------------------------------------------------ */
 
-export const PredictionsPanel: React.FC = memo(function PredictionsPanel() {
+interface PredictionsPanelProps {
+  /** Reports the selected prediction driver's team colour up to the App
+   *  shell so the ambient livery glow follows the Predictions tab pick */
+  onActiveColorChange?: (color: string) => void;
+}
+
+export const PredictionsPanel: React.FC<PredictionsPanelProps> = memo(function PredictionsPanel({
+  onActiveColorChange,
+}) {
   const [raceSessions, setRaceSessions] = useState<Session[]>([]);
+  const [qualiDoneMeetings, setQualiDoneMeetings] = useState<Set<number>>(new Set());
   const [selected, setSelected] = useState<Session | null>(null);
   const [prediction, setPrediction] = useState<RacePrediction | null>(null);
   const [loading, setLoading] = useState(true);
@@ -732,20 +741,38 @@ export const PredictionsPanel: React.FC = memo(function PredictionsPanel() {
   const now = useMemo(() => new Date().toISOString(), []);
   const year = new Date().getFullYear();
 
-  // 1. Load the race calendar; start on the most recent race that has
-  //    already happened — upcoming races carry no data yet.
+  // 1. Load the race calendar; start on the race that is up next and can
+  //    already be predicted — a weekend is predictable once its qualifying
+  //    has run (grid + pace data exist), the race itself may still be ahead.
+  //    This is what makes same-day race predictions possible. Upcoming
+  //    weekends whose qualifying hasn't happened yet stay locked.
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const sessions = await fetchSessions(year, 'Race');
+        const [sessions, qualifying] = await Promise.all([
+          fetchSessions(year, 'Race'),
+          fetchSessions(year, 'Qualifying'),
+        ]);
         if (cancelled) return;
-        const completed = sessions
+        const qualiDone = new Set(
+          qualifying
+            .filter((q) => q.date_start < now)
+            .map((q) => q.meeting_key),
+        );
+        setQualiDoneMeetings(qualiDone);
+        const predictable = sessions.filter(
+          (s) => s.date_start < now || qualiDone.has(s.meeting_key),
+        );
+        const nextUpcoming = predictable
+          .filter((s) => s.date_start >= now)
+          .sort((a, b) => a.date_start.localeCompare(b.date_start))[0];
+        const latestCompleted = predictable
           .filter((s) => s.date_start < now)
-          .sort((a, b) => b.date_start.localeCompare(a.date_start));
+          .sort((a, b) => b.date_start.localeCompare(a.date_start))[0];
         setRaceSessions(sessions);
-        setSelected(completed[0] ?? null);
-        if (!completed.length) {
+        setSelected(nextUpcoming ?? latestCompleted ?? null);
+        if (!predictable.length) {
           setError('No completed race weekend has data yet — predictions unlock after qualifying.');
           setLoading(false);
         }
@@ -796,6 +823,14 @@ export const PredictionsPanel: React.FC = memo(function PredictionsPanel() {
     [prediction],
   );
 
+  // Ambient livery: report the picked driver's team colour upward. Fires on
+  // the automatic top-probability default pick and on every manual selection
+  // in the predicted grid, so the background fades to that team's colour.
+  useEffect(() => {
+    if (!onActiveColorChange) return;
+    onActiveColorChange(selectedDriver?.team_colour ?? '');
+  }, [onActiveColorChange, selectedDriver]);
+
   return (
     <div className="relative flex-1 flex flex-col min-h-0 gap-3">
       {/* Loading overlay: whenever a prediction is being computed (tab switch
@@ -824,24 +859,27 @@ export const PredictionsPanel: React.FC = memo(function PredictionsPanel() {
           >
             {raceSessions.map((s) => {
               const upcoming = s.date_start >= now;
+              const locked = upcoming && !qualiDoneMeetings.has(s.meeting_key);
               return (
                 <option
                   key={s.session_key}
                   value={s.session_key}
-                  disabled={upcoming}
+                  disabled={locked}
                   className="bg-zinc-950"
                 >
                   {s.country_name} — {s.circuit_short_name}
-                  {upcoming ? '  ·  no data yet' : ''}
+                  {locked ? '  ·  no data yet' : ''}
                 </option>
               );
             })}
           </select>
         </div>
 
-        {raceSessions.some((s) => s.date_start >= now) && (
+        {raceSessions.some(
+          (s) => s.date_start >= now && !qualiDoneMeetings.has(s.meeting_key),
+        ) && (
           <span className="hidden xl:flex items-center gap-1.5 text-[10px] font-mono text-zinc-500">
-            upcoming races are locked until session data is available
+            upcoming races are locked until their qualifying has run
           </span>
         )}
 

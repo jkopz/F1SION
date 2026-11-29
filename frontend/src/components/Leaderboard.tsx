@@ -47,7 +47,7 @@ export const Leaderboard: React.FC<LeaderboardProps> = memo(function Leaderboard
           const isSelected = selectedDriver?.driver_number === driver.driver_number;
           const isPole = index === 0;
           const lapTime = driverLaps.get(driver.driver_number);
-          const headshotUrl = cleanHeadshotUrl(driver.headshot_url);
+          const headshotUrl = cleanHeadshotUrl(driver.headshot_url, driver.driver_number);
           const fullName = formatDriverName(driver.full_name, driver.broadcast_name);
 
           // Timing-tower logic: P1 shows the lap time, everyone else the gap to pole

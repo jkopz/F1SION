@@ -33,6 +33,9 @@ wheels/
 # Backend cache
 backend/cache/
 
+# Local working notes / data exploration
+scratchpad/
+
 # Proprietary fonts (not openly licensed) — Titillium Web substitute is vendored
 frontend/public/fonts/Formula1*
 

@@ -9,7 +9,7 @@
 
 **Beyond the race, into the data.**
 
-An F1 analytics, prediction and simulation platform. F1SION combines session data, an interactive circuit, and (coming next) machine learning models for qualifying and race outcomes.
+An F1 analytics, prediction and simulation platform. F1SION combines live session data, an interactive circuit map, and machine-learning-based race predictions (XGBoost + Monte-Carlo simulation).
 
 ---
 
@@ -64,10 +64,10 @@ flowchart TD
     end
 
     subgraph Backend["Python Backend (FastAPI)"]
-        Cache[("Disk Cache\n(JSON / Parquet)")]
+        Cache[("Disk Cache\n(JSON)")]
         Client["OpenF1 Async Client\n(Normalized Coordinates & Timings)"]
         ML["Machine Learning Engine\n(Quali & Race Predictions)"]
-        API["REST & WebSocket API Endpoints"]
+        API["REST API Endpoints"]
         
         F1 --> Client
         FastF1 --> Client
@@ -80,12 +80,10 @@ flowchart TD
     subgraph Frontend["Interactive Dashboard (React + TypeScript)"]
         Map["CircuitMap (SVG + Canvas)\n60 FPS Interpolation"]
         Grid["Driver Grid & Livery Leaderboard"]
-        Telemetry["Telemetry Traces (Speed / Throttle / Brake)"]
         Preds["ML Prediction Panels"]
         
         API --> Map
         API --> Grid
-        API --> Telemetry
         API --> Preds
     end
 ```
@@ -134,7 +132,6 @@ f1sion/
 ├── backend/
 │   ├── app/
 │   │   ├── api/             # FastAPI REST route definitions
-│   │   ├── core/            # Configuration and caching utilities
 │   │   ├── data/            # OpenF1 & telemetry extraction client
 │   │   ├── ml/              # Model training, feature pipelines & inference
 │   │   ├── models/          # Pydantic schemas and data contracts
@@ -166,6 +163,7 @@ f1sion/
 - [x] Phase 1: Environment setup & OpenF1 caching client
 - [x] Phase 2: FastAPI endpoints with Pydantic contract validation
 - [x] Phase 3: Interactive SVG circuit geometry rendering with real-time car animation
-- [ ] Phase 4: Machine Learning baseline model (Qualifying & Race result predictions)
+- [x] Phase 4: Machine Learning race prediction engine (XGBoost + Monte-Carlo simulation, `/predictions/race`)
 - [ ] Phase 5: Telemetry comparison curves (Throttle, Brake, Speed delta)
 - [ ] Phase 6: Tire degradation & pit window strategy simulator
+- [ ] Phase 7: Live WebSocket telemetry streaming
